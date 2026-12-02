@@ -3726,7 +3726,7 @@ const inp = mkInp(), inp2 = mkInp();
 const maps = () => sel.duo ? [[KEYS1, inp], [KEYS2, inp2]] : [[KEYS, inp]];
 
 const DIFF = { easy: { me: 1.25, cpu: 0.75, label: 'Easy' }, normal: { me: 1, cpu: 1, label: 'Normal' }, hard: { me: 0.9, cpu: 1.3, label: 'Hard' } };
-const sel = { me: 'ninja', foe: 'random', diff: 'normal', duo: false, cup: false };
+const sel = { me: 'ninja', foe: 'random', diff: 'normal', duo: false, cup: false, step: 'mode' };
 const ROUNDS = ['Quarterfinal', 'Semifinal', 'Final'], ROUNDS_PL = ['Quarterfinals', 'Semifinals', 'Final'];
 let G = null, P = null, P2 = null, mode = 'menu', vt = 0, acc = 0, last = 0, evI = 0, intro = 0, endT = 0, endPlayed = false, foeId = null;
 
@@ -3745,7 +3745,7 @@ function startFight(forced) {
   S.init(); S.play('tick');
 }
 
-function toMenu() { mode = 'menu'; T = null; menu.classList.remove('hide'); buildMenu() }
+function toMenu() { mode = 'menu'; T = null; sel.step = 'ready'; menu.classList.remove('hide'); buildMenu() }
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
 function pair(r, m) { return r === 0 ? [T.slots[2 * m], T.slots[2 * m + 1]] : [T.rounds[r - 1][2 * m], T.rounds[r - 1][2 * m + 1]] }
@@ -3831,7 +3831,8 @@ addEventListener('keydown', e => {
   if (mode === 'end' && G.cup && (e.code === 'KeyR' || e.code === 'Enter')) return cupResult();
   if (mode === 'cup' && e.code === 'Enter') return myMatch() >= 0 ? cupFight() : startCup();
   if (mode === 'end' && (e.code === 'KeyR' || e.code === 'Enter')) { sel.foe = sel.foe === 'random' ? 'random' : foeId; return startFight() }
-  if (mode === 'menu' && e.code === 'Enter') return sel.cup ? startCup() : startFight();
+  if (mode === 'menu' && e.code === 'Enter' && sel.step === 'ready') return sel.cup ? startCup() : startFight();
+  if (mode === 'menu' && (e.code === 'Escape' || e.code === 'Backspace') && sel.step !== 'mode') return goStep(-1);
 });
 addEventListener('keyup', e => { for (const [map, I] of [[KEYS, inp], [KEYS1, inp], [KEYS2, inp2]]) { const k = map[e.code]; if (k) I.down[k] = false } });
 addEventListener('blur', () => { for (const I of [inp, inp2]) for (const k in I.down) I.down[k] = false; if (mode === 'fight') mode = 'pause' });
@@ -3847,36 +3848,98 @@ function portrait(id, size, flip) {
   return pc;
 }
 
+const MODES = [['1p', '1 Player', 'Fight the CPU'], ['2p', '2 Players', 'Same keyboard, P1 vs P2'], ['cup', 'Tournament', '8 fighters · win 3 fights in a row']];
+const HELP = {
+  '1p': [['Move', 'A / D'], ['Jump', 'W'], ['Attack', 'J'], ['Skills', 'K / L'], ['Ultimate', 'SPACE'], ['Pause', 'ESC']],
+  '2p': [['P1 move', 'A / D · W'], ['P1 attack', 'J · K · L · SPACE'], ['P2 move', '← / → · ↑'], ['P2 attack', 'Num 1 · 2 · 3 · 0'], ['Pause', 'ESC']]
+};
+HELP.cup = HELP['1p'];
+const modeKey = () => sel.cup ? 'cup' : sel.duo ? '2p' : '1p';
+const steps = () => sel.cup ? ['mode', 'me', 'ready'] : ['mode', 'me', 'foe', 'ready'];
+function goStep(d) { const st = steps(), i = st.indexOf(sel.step); sel.step = st[Math.max(0, Math.min(st.length - 1, i + d))]; buildMenu() }
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+
 function buildMenu() {
   const mods = C.allMods(), ids = Object.keys(mods).sort((a, b) => mods[a].name.localeCompare(mods[b].name));
+  if (!sel.step) sel.step = 'mode';
+  if (sel.duo && sel.foe !== 'random' && !PLAY[sel.foe]) sel.foe = 'random';
   menu.innerHTML = '';
-  const h = document.createElement('div'); h.className = 'title'; h.innerHTML = '<span>3AM DEATH BATTLES</span><b>STICK DUEL</b>'; menu.appendChild(h);
-  const sec = (label, list, key, wide) => {
-    const s = document.createElement('div'); s.className = 'sec';
-    s.innerHTML = '<h2>' + label + '</h2>';
-    const g = document.createElement('div'); g.className = 'grid' + (wide ? ' wide' : '');
-    for (const id of list) {
-      const b = document.createElement('button'); b.className = 'card' + (sel[key] === id ? ' on' : '');
-      if (id === 'random') { const q = document.createElement('div'); q.className = 'rnd'; q.textContent = '?'; b.appendChild(q) }
-      else { b.appendChild(portrait(id, wide ? 74 : 110, key === 'foe')); b.style.setProperty('--c', mods[id].color) }
-      const n = document.createElement('div'); n.className = 'nm'; n.textContent = id === 'random' ? 'Random' : mods[id].name; b.appendChild(n);
-      if (!wide && id !== 'random') { const t = document.createElement('div'); t.className = 'tt'; t.textContent = mods[id].title || ''; b.appendChild(t) }
-      b.onclick = () => { sel[key] = id; buildMenu() };
+  const wrap = el('div', 'wrap'); menu.appendChild(wrap);
+  wrap.appendChild(el('div', 'title' + (sel.step === 'mode' ? '' : ' small'), '<span>3AM DEATH BATTLES</span><b>STICK DUEL</b>'));
+  const mk = MODES.find(m => m[0] === modeKey());
+  if (sel.step !== 'mode') {
+    const st = steps().slice(1), nav = el('div', 'steps');
+    const back = el('button', 'back', '← Back'); back.onclick = () => goStep(-1); nav.appendChild(back);
+    const crumbs = el('div', 'crumbs');
+    crumbs.appendChild(el('span', 'mode', mk[1]));
+    const lbl = { me: sel.duo ? 'Player 1' : 'Your fighter', foe: sel.duo ? 'Player 2' : 'Opponent', ready: 'Ready' };
+    st.forEach((k, i) => { const c = el('span', k === sel.step ? 'on' : st.indexOf(sel.step) > i ? 'done' : '', (i + 1) + '. ' + lbl[k]); if (st.indexOf(sel.step) > i) { c.onclick = () => { sel.step = k; buildMenu() } } crumbs.appendChild(c) });
+    nav.appendChild(crumbs); wrap.appendChild(nav);
+  }
+  if (sel.step === 'mode') {
+    wrap.appendChild(el('h2', 'ask', 'Choose a game mode'));
+    const g = el('div', 'modes');
+    for (const [k, name, sub] of MODES) {
+      const b = el('button', 'modecard' + (k === modeKey() ? ' on' : ''));
+      const art = el('div', 'art');
+      if (k === 'cup') art.appendChild(el('div', 'cupico', '🏆'));
+      else for (const [id, fl] of k === '1p' ? [['ninja', false]] : [['ninja', false], ['pyro', true]]) if (mods[id]) art.appendChild(portrait(id, 120, fl));
+      b.appendChild(art); b.appendChild(el('b', '', name)); b.appendChild(el('span', '', sub));
+      b.onclick = () => { sel.duo = k === '2p'; sel.cup = k === 'cup'; sel.step = 'me'; buildMenu() };
       g.appendChild(b);
     }
-    s.appendChild(g); menu.appendChild(s);
+    wrap.appendChild(g);
+    return;
+  }
+  const pick = (key, list, ask) => {
+    wrap.appendChild(el('h2', 'ask', ask));
+    const g = el('div', 'grid');
+    for (const id of list) {
+      const b = el('button', 'card' + (sel[key] === id ? ' on' : ''));
+      if (id === 'random') b.appendChild(el('div', 'rnd', '?'));
+      else { b.appendChild(portrait(id, 96, key === 'foe')); b.style.setProperty('--c', mods[id].color) }
+      b.appendChild(el('div', 'nm', id === 'random' ? 'Random' : mods[id].name));
+      b.appendChild(el('div', 'tt', id === 'random' ? 'Surprise me' : (mods[id].title || '')));
+      b.onclick = () => { sel[key] = id; goStep(1) };
+      g.appendChild(b);
+    }
+    wrap.appendChild(g);
   };
-  if (sel.duo && sel.foe !== 'random' && !PLAY[sel.foe]) sel.foe = 'random';
-  sec(sel.duo ? 'Player 1 (WASD)' : 'Choose your fighter', ids.filter(i => PLAY[i]), 'me', true);
-  if (!sel.cup) sec(sel.duo ? 'Player 2 (arrows)' : 'Choose your opponent', ['random', ...ids.filter(i => !sel.duo || PLAY[i])], 'foe', true);
-  const bot = document.createElement('div'); bot.className = 'bot';
-  const grp = (opts, cur, set) => { const dd = document.createElement('div'); dd.className = 'diff'; for (const [k, label] of opts) { const b = document.createElement('button'); b.textContent = label; b.className = cur === k ? 'on' : ''; b.onclick = () => { set(k); buildMenu() }; dd.appendChild(b) } return dd };
-  const left = document.createElement('div'); left.className = 'diff';
-  left.appendChild(grp([['1p', '1 Player'], ['2p', '2 Players'], ['cup', 'Tournament']], sel.cup ? 'cup' : sel.duo ? '2p' : '1p', k => { sel.duo = k === '2p'; sel.cup = k === 'cup' }));
-  if (!sel.duo) left.appendChild(grp(Object.entries(DIFF).map(([k, d]) => [k, d.label]), sel.diff, k => sel.diff = k));
-  const go = document.createElement('button'); go.className = 'go'; go.textContent = sel.cup ? 'START!' : 'FIGHT!'; go.onclick = () => sel.cup ? startCup() : startFight();
-  bot.appendChild(left); bot.appendChild(go); menu.appendChild(bot);
-  const help = document.createElement('div'); help.className = 'help'; help.textContent = sel.cup ? '8 fighters, random bracket: win the Quarterfinal, Semifinal and Final · A/D move · W jump · J attack · K / L skills · SPACE ultimate' : sel.duo ? 'P1: A/D move · W jump · J attack · K / L skills · SPACE ultimate   |   P2: ←/→ move · ↑ jump · numpad 1 attack · 2 / 3 skills · 0 ultimate   |   ESC pause' : 'A/D move · W jump · J attack · K / L skills · SPACE ultimate · ESC pause'; menu.appendChild(help);
+  if (sel.step === 'me') return pick('me', ids.filter(i => PLAY[i]), sel.duo ? 'Player 1 · choose your fighter' : 'Choose your fighter');
+  if (sel.step === 'foe') return pick('foe', ['random', ...ids.filter(i => !sel.duo || PLAY[i])], sel.duo ? 'Player 2 · choose your fighter' : 'Choose your opponent');
+  const vs = el('div', 'vs');
+  const side = (id, tag, flip, keyset) => {
+    const d = el('div', 'side');
+    d.appendChild(el('div', 'tag', tag));
+    const pc = el('div', 'pc');
+    if (id === 'random' || !id) pc.appendChild(el('div', 'rnd big', '?')); else { pc.appendChild(portrait(id, 190, flip)); d.style.setProperty('--c', mods[id].color) }
+    d.appendChild(pc);
+    d.appendChild(el('div', 'nm', id === 'random' ? 'Random' : id ? mods[id].name : '7 rivals'));
+    const P = id && id !== 'random' ? PLAY[id] : null;
+    if (P) {
+      const ks = keyset || ['', '', '', ''], ul = el('ul', 'pw');
+      [['J', P.J], ['K', P.K], ['L', P.L]].forEach(([k, m], i) => { if (m && m.name) ul.appendChild(el('li', '', (ks[i] ? '<kbd>' + ks[i] + '</kbd>' : '') + m.name)) });
+      ul.appendChild(el('li', 'ult', (ks[3] ? '<kbd>' + ks[3] + '</kbd>' : '') + (mods[id].ultName || 'Ultimate')));
+      d.appendChild(ul);
+    } else if (id) d.appendChild(el('div', 'tt', id === 'random' ? 'A random fighter' : (mods[id].title || '')));
+    return d;
+  };
+  vs.appendChild(side(sel.me, sel.duo ? 'Player 1' : 'You', false, ['J', 'K', 'L', 'SPACE']));
+  vs.appendChild(el('div', 'vsx', 'VS'));
+  vs.appendChild(side(sel.cup ? null : sel.foe, sel.duo ? 'Player 2' : sel.cup ? 'Random bracket' : 'CPU', true, sel.duo ? ['1', '2', '3', '0'] : null));
+  wrap.appendChild(vs);
+  const bar = el('div', 'bar');
+  if (!sel.duo) {
+    const dd = el('div', 'diff'); dd.appendChild(el('span', 'lbl', 'Difficulty'));
+    for (const [k, d] of Object.entries(DIFF)) { const b = el('button', sel.diff === k ? 'on' : '', d.label); b.onclick = () => { sel.diff = k; buildMenu() }; dd.appendChild(b) }
+    bar.appendChild(dd);
+  } else bar.appendChild(el('div'));
+  const go = el('button', 'go', sel.cup ? 'START!' : 'FIGHT!'); go.onclick = () => sel.cup ? startCup() : startFight();
+  bar.appendChild(go); wrap.appendChild(bar);
+  const keys = el('div', 'keys');
+  for (const [what, k] of HELP[modeKey()]) keys.appendChild(el('div', 'key', '<b>' + k + '</b><span>' + what + '</span>'));
+  wrap.appendChild(keys);
+  wrap.appendChild(el('div', 'hint', 'Press ENTER to start'));
 }
 
 function resize() {
