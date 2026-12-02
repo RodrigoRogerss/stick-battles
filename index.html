@@ -93,6 +93,26 @@ kbd { font: 12px 'Bungee'; background: #0b1028; color: #f4f6ff; border: 2px soli
 .ghost { font: 20px 'Bungee'; background: rgba(22,29,66,.9); color: #f4f6ff; border: 3px solid rgba(255,255,255,.18); border-radius: 16px; padding: 12px 26px; cursor: pointer; box-shadow: 0 6px 0 #0b1028; }
 .ghost:hover, .ghost:focus-visible { border-color: #ffcf3f; color: #ffcf3f; }
 .go:active, .ghost:active { transform: translateY(4px); box-shadow: 0 2px 0 #0b1028; }
+.lobby { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.lcard { background: #161d42; border: 3px solid rgba(255,255,255,.1); border-radius: 20px; padding: 26px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.lcard.wide { grid-column: 1 / -1; max-width: 520px; justify-self: center; width: 100%; box-sizing: border-box; border-color: #ffcf3f; }
+.lcard .lt { font: 24px 'Bungee'; color: #ffcf3f; }
+.lcard .ls { color: #aab3dc; font-size: 16px; max-width: 360px; }
+.lcard .go { font-size: 26px; padding: 10px 34px; }
+.code { font: 84px/1 'Bungee'; letter-spacing: 14px; color: #f4f6ff; background: #0b1028; border-radius: 16px; padding: 14px 20px 14px 34px; text-shadow: 0 4px 0 #3b2a66; }
+.jrow { display: flex; gap: 10px; align-items: center; }
+.codein { font: 34px 'Bungee'; letter-spacing: 8px; width: 190px; text-align: center; text-transform: uppercase; background: #0b1028; color: #f4f6ff; border: 3px solid rgba(255,255,255,.2); border-radius: 14px; padding: 8px 6px; outline: none; }
+.codein:focus { border-color: #ffcf3f; }
+.lerr { text-align: center; color: #f43f5e; font-size: 17px; margin: -4px 0 14px; }
+.dots { display: flex; gap: 8px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; background: #ffcf3f; animation: blink 1.2s infinite ease-in-out; }
+.dots i:nth-child(2) { animation-delay: .2s } .dots i:nth-child(3) { animation-delay: .4s }
+@keyframes blink { 0%, 80%, 100% { opacity: .2; transform: scale(.8) } 40% { opacity: 1; transform: scale(1) } }
+.roomtag { color: #aab3dc; font-size: 16px; }
+.roomtag b { font-family: 'Bungee'; color: #ffcf3f; letter-spacing: 2px; }
+.go.wait, .go:disabled { background: #2a3160; color: #aab3dc; box-shadow: 0 6px 0 #0b1028; cursor: default; font-size: 26px; }
+.modes { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 760px) { .lobby { grid-template-columns: 1fr; } }
 .status { max-width: 1100px; margin: 18px auto 0; text-align: center; font: 20px 'NunitoX'; color: #aab3dc; }
 .status b { font-family: 'Bungee'; color: #f4f6ff; }
 .status b.gold { font-size: 34px; color: #ffcf3f; }
@@ -102,6 +122,7 @@ kbd { font: 12px 'Bungee'; background: #0b1028; color: #f4f6ff; border: 2px soli
 <body>
 <canvas id="game"></canvas>
 <div id="menu"></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
