@@ -111,7 +111,19 @@ kbd { font: 12px 'Bungee'; background: #0b1028; color: #f4f6ff; border: 2px soli
 .roomtag { color: #aab3dc; font-size: 16px; }
 .roomtag b { font-family: 'Bungee'; color: #ffcf3f; letter-spacing: 2px; }
 .go.wait, .go:disabled { background: #2a3160; color: #aab3dc; box-shadow: 0 6px 0 #0b1028; cursor: default; font-size: 26px; }
-.modes { grid-template-columns: repeat(4, 1fr); }
+.modes { grid-template-columns: repeat(3, 1fr); }
+.vs.coop { grid-template-columns: 1.25fr auto 1fr; }
+.teamcol { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.teamcol .side { min-height: 0; padding: 12px 10px 14px; }
+.teamcol .side .nm { font-size: 22px; }
+.teamcol .pc canvas, .teamcol .pc .rnd.big { width: 130px !important; height: 130px !important; }
+.teamcol .rnd.big { font-size: 80px; }
+.teamcol .pw li { font-size: 13px; padding: 5px 8px; }
+.side.boss { border-width: 4px; box-shadow: 0 0 40px rgba(232,80,26,.25); }
+.barl { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.modepick { justify-content: center; margin: 0 0 14px; }
+.modenote { text-align: center; color: #aab3dc; margin: 0 0 14px; }
+.modenote b { color: #ffcf3f; font-family: 'Bungee'; font-weight: normal; }
 @media (max-width: 760px) { .lobby { grid-template-columns: 1fr; } }
 .status { max-width: 1100px; margin: 18px auto 0; text-align: center; font: 20px 'NunitoX'; color: #aab3dc; }
 .status b { font-family: 'Bungee'; color: #f4f6ff; }
