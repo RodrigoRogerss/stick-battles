@@ -3772,7 +3772,7 @@ NET.N.onMsg = m => {
   if (!m || !m.t) return;
   if (m.t === 'pick') { NET.N.peerPick = m.id; if (mode === 'menu') buildMenu() }
   else if (m.t === 'start') { if (!NET.N.host) startOnline(m) }
-  else if (m.t === 'in') { if (LS) for (const [k, d, p] of m.l) LS.rem[k] = [d, p] }
+  else if (m.t === 'in') { if (LS && m.l) NET.receive(LS, m) }
   else if (m.t === 'hash') { if (LS) { const q = LS.hashes[m.k]; if (q !== undefined && q !== m.h) LS.desync = true; else if (q === undefined) LS.hashes[m.k] = m.h } }
   else if (m.t === 'rematch') { if (G && G.online) G.rematch = true; if (NET.N.host && mode === 'end') hostStart() }
   else if (m.t === 'full') { NET.N.err = 'That room is already full.'; NET.reset(); NET.N.status = 'error'; NET.N.err = 'That room is already full.'; buildMenu() }
@@ -4121,7 +4121,7 @@ function loop(ts) {
     if (intro < 1.6) { const was = intro; intro += dt; if (was < 1.0 && intro >= 1.0) S.play('fight'); inp.clear(); inp2.clear() }
     else {
       const slow = G.over && G.t - G.koT < 1.0 ? 0.3 : 1;
-      acc += dt * slow;
+      acc += dt * slow * (G.online && !G.over && LS ? NET.pace(LS) : 1);
       if (G.online) {
         let stalled = false;
         while (acc >= C.DT) {
@@ -4129,8 +4129,8 @@ function loop(ts) {
           if (!onlineTick()) { stalled = true; break }
           acc -= C.DT;
         }
-        if (LS.out.length) { NET.send({ t: 'in', l: LS.out }); LS.out = [] }
-        if (stalled) { LS.stall += dt; acc = Math.min(acc, 0.12) } else LS.stall = 0;
+        if (!G.over) NET.sendFast(NET.packet(LS));
+        if (stalled) { LS.stall += dt; acc = Math.min(acc, C.DT * 2) } else LS.stall = 0;
       } else
       while (acc >= C.DT) { C.step(G); acc -= C.DT }
       C.fx(G, dt * slow);
@@ -4671,13 +4671,20 @@ module.exports = { init, play };
 "game/src/net.js":function(module,exports,require,__dirname){const PREFIX = 'stickduel-3amdb-';
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const KEYS = ['left', 'right', 'W', 'J', 'K', 'L', 'U'];
-const DELAY = 6, BUF = 30;
+const DELAY = 7, BUF = 30, WIN = 40;
 
-const N = { peer: null, conn: null, host: false, code: '', status: 'idle', err: '', peerPick: null, onMsg: null, onChange: null };
+const N = { peer: null, conn: null, fast: null, host: false, code: '', status: 'idle', err: '', peerPick: null, onMsg: null, onChange: null };
 
 function code4() { let s = ''; for (let i = 0; i < 4; i++) s += ABC[Math.floor(Math.random() * ABC.length)]; return s }
 function changed() { if (N.onChange) N.onChange() }
 function hasLib() { return typeof window !== 'undefined' && typeof window.Peer === 'function' }
+
+function wireFast(conn) {
+  N.fast = conn;
+  conn.on('data', m => { if (N.onMsg) N.onMsg(m) });
+  conn.on('close', () => { if (N.fast === conn) N.fast = null });
+  conn.on('error', () => { });
+}
 
 function wire(conn) {
   N.conn = conn;
@@ -4689,8 +4696,9 @@ function wire(conn) {
 
 function reset() {
   try { if (N.conn) N.conn.close() } catch (e) { }
+  try { if (N.fast) N.fast.close() } catch (e) { }
   try { if (N.peer) N.peer.destroy() } catch (e) { }
-  Object.assign(N, { peer: null, conn: null, host: false, code: '', status: 'idle', err: '', peerPick: null });
+  Object.assign(N, { peer: null, conn: null, fast: null, host: false, code: '', status: 'idle', err: '', peerPick: null });
 }
 
 function create(tries = 0) {
@@ -4700,6 +4708,7 @@ function create(tries = 0) {
   const p = N.peer = new window.Peer(PREFIX + N.code);
   p.on('open', () => { N.status = 'waiting'; changed() });
   p.on('connection', conn => {
+    if (conn.label === 'in') { if (!N.fast || !N.fast.open) wireFast(conn); return }
     if (N.conn && N.conn.open) { conn.on('open', () => { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300) }); return }
     wire(conn);
   });
@@ -4717,7 +4726,7 @@ function join(code) {
   reset();
   N.host = false; N.code = code; N.status = 'joining'; changed();
   const p = N.peer = new window.Peer();
-  p.on('open', () => wire(p.connect(PREFIX + code, { reliable: true })));
+  p.on('open', () => { wire(p.connect(PREFIX + code, { reliable: true, label: 'ctl' })); wireFast(p.connect(PREFIX + code, { reliable: false, serialization: 'json', label: 'in' })) });
   p.on('error', e => {
     N.status = 'error';
     N.err = e.type === 'peer-unavailable' ? 'Room ' + code + ' not found. Check the code with your friend.' : 'Connection error (' + (e.type || 'unknown') + ').';
@@ -4727,6 +4736,7 @@ function join(code) {
 }
 
 function send(m) { if (N.conn && N.conn.open) N.conn.send(m) }
+function sendFast(m) { if (N.fast && N.fast.open) N.fast.send(m); else send(m) }
 const online = () => N.status === 'connected';
 
 function mkNetInp() {
@@ -4742,7 +4752,7 @@ function mkNetInp() {
 }
 
 function lockstep() {
-  const L = { tick: 0, loc: {}, rem: {}, out: [], hashes: {}, desync: false, stall: 0, sampled: DELAY - 1, presses: {} };
+  const L = { tick: 0, loc: {}, rem: {}, hashes: {}, desync: false, stall: 0, sampled: DELAY - 1, presses: {}, remAt: 0, remMax: DELAY - 1, dirty: false };
   for (let k = 0; k < DELAY; k++) { L.loc[k] = [0, 0]; L.rem[k] = [0, 0] }
   return L;
 }
@@ -4752,7 +4762,24 @@ function sample(L, raw) {
   KEYS.forEach((k, i) => { if (raw.down[k]) d |= 1 << i; if (L.presses[k]) p |= 1 << i });
   L.presses = {};
   const k = ++L.sampled;
-  L.loc[k] = [d, p]; L.out.push([k, d, p]);
+  L.loc[k] = [d, p]; L.dirty = true;
+}
+
+function packet(L) {
+  const l = [];
+  for (let k = Math.max(0, L.sampled - WIN + 1); k <= L.sampled; k++) if (L.loc[k]) l.push([k, L.loc[k][0], L.loc[k][1]]);
+  return { t: 'in', at: L.tick, l };
+}
+
+function receive(L, m) {
+  for (const [k, d, p] of m.l) if (k >= L.tick && !L.rem[k]) L.rem[k] = [d, p];
+  while (L.rem[L.remMax + 1]) L.remMax++;
+  if (m.at > L.remAt) L.remAt = m.at;
+}
+
+function pace(L) {
+  const adv = L.tick - L.remAt;
+  return adv > 2 ? Math.max(0.8, 1 - (adv - 2) * 0.04) : 1;
 }
 
 function hashOf(G) {
@@ -4760,7 +4787,7 @@ function hashOf(G) {
   return [G.p, G.n].map(o => [r(o.x), r(o.y), r(o.hp), o.st].join(':')).join('|') + '|' + G.proj.length;
 }
 
-module.exports = { N, KEYS, DELAY, create, join, reset, send, online, mkNetInp, lockstep, sample, hashOf };
+module.exports = { N, KEYS, DELAY, create, join, reset, send, sendFast, online, mkNetInp, lockstep, sample, packet, receive, pace, hashOf };
 
 }};
 const C={};
