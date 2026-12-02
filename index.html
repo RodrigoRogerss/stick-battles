@@ -88,6 +88,11 @@ kbd { font: 12px 'Bungee'; background: #0b1028; color: #f4f6ff; border: 2px soli
 .celebbox .ctitle { font: 40px 'Bungee'; color: #ffcf3f; text-shadow: 0 4px 0 #0b1028; margin-top: 4px; animation: pop .5s .15s ease-out both; }
 .celeb { width: 100%; max-width: 900px; aspect-ratio: 900 / 600; display: block; margin: 0 auto; }
 @keyframes pop { from { transform: scale(.4); opacity: 0 } 70% { transform: scale(1.08); opacity: 1 } to { transform: scale(1) } }
+.cupbar { position: sticky; bottom: -40px; margin: 18px auto 0; padding: 14px 0 18px; display: flex; justify-content: center; align-items: center; gap: 14px; background: linear-gradient(transparent, #070a1c 40%); }
+.cupbar .go { font-size: 26px; padding: 12px 36px; min-width: 260px; }
+.ghost { font: 20px 'Bungee'; background: rgba(22,29,66,.9); color: #f4f6ff; border: 3px solid rgba(255,255,255,.18); border-radius: 16px; padding: 12px 26px; cursor: pointer; box-shadow: 0 6px 0 #0b1028; }
+.ghost:hover, .ghost:focus-visible { border-color: #ffcf3f; color: #ffcf3f; }
+.go:active, .ghost:active { transform: translateY(4px); box-shadow: 0 2px 0 #0b1028; }
 .status { max-width: 1100px; margin: 18px auto 0; text-align: center; font: 20px 'NunitoX'; color: #aab3dc; }
 .status b { font-family: 'Bungee'; color: #f4f6ff; }
 .status b.gold { font-size: 34px; color: #ffcf3f; }

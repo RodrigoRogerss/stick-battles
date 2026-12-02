@@ -3846,18 +3846,16 @@ function showCup() {
   cb.appendChild(ck); cc.appendChild(cb); box.appendChild(cc);
   menu.appendChild(box);
   const st = document.createElement('div'); st.className = 'status';
-  const bot = document.createElement('div'); bot.className = 'bot';
+  const bot = document.createElement('div'); bot.className = 'cupbar';
   const btn = (txt, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.onclick = fn; return b };
   const m = myMatch();
   if (m >= 0) {
     const [a, b] = pair(T.r, m), foe = a === T.me ? b : a;
     st.innerHTML = 'Next: <b>' + ROUNDS[T.r] + '</b> vs <b style="color:' + mods[foe].color + '">' + mods[foe].name + '</b>';
-    const dd = document.createElement('div'); dd.className = 'diff'; dd.appendChild(btn('Quit', '', toMenu));
-    bot.appendChild(dd); bot.appendChild(btn('FIGHT!', 'go', cupFight));
+    bot.appendChild(btn('Quit', 'ghost', toMenu)); bot.appendChild(btn('FIGHT!', 'go', cupFight));
   } else {
     st.innerHTML = champ === T.me ? '<b class="gold">YOU ARE THE CHAMPION!</b>' : 'Eliminated in the ' + ROUNDS_PL[T.lost] + ' · <b>' + mods[champ].name + '</b> won the tournament';
-    const dd = document.createElement('div'); dd.className = 'diff'; dd.appendChild(btn('Menu', '', toMenu));
-    bot.appendChild(dd); bot.appendChild(btn('NEW TOURNAMENT', 'go', startCup));
+    bot.appendChild(btn('Menu', 'ghost', toMenu)); bot.appendChild(btn('Play again', 'go', startCup));
   }
   menu.appendChild(st); menu.appendChild(bot);
   if (champ === T.me) S.play('win');
